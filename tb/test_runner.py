@@ -26,6 +26,15 @@ BUFFER = [
     "rtl/switch/packet_buffer.sv",
 ]
 SLOTS = ["rtl/common/switch_pkg.sv", "rtl/switch/slot_manager.sv"]
+SWITCH = PARSER + FRAMER[2:] + BUFFER[1:] + SLOTS[1:] + [
+    "rtl/common/fifo.sv",
+    "rtl/ingress/ingress_port.sv",
+    "rtl/egress/egress_port.sv",
+    "rtl/switch/vlan_table.sv",
+    "rtl/switch/forwarding.sv",
+    "rtl/switch/vlan_switch.sv",
+]
+ASIC = {"NUM_SLOTS": 8, "SLOT_BYTES": 256, "VLAN_ENTRIES": 16}
 
 # (test module, top module, sources, parameters)
 TESTS = [
@@ -37,6 +46,9 @@ TESTS = [
     ("test_packet_buffer", "packet_buffer", BUFFER, {"NUM_SLOTS": 4, "SLOT_BYTES": 256}),
     ("test_slot_manager", "slot_manager", SLOTS, {}),
     ("test_slot_manager", "slot_manager", SLOTS, {"NUM_SLOTS": 4}),
+    ("test_fifo", "fifo", ["rtl/common/ram_1r1w.sv", "rtl/common/fifo.sv"], {}),
+    ("test_vlan_switch", "vlan_switch", SWITCH, {}),
+    ("test_vlan_switch", "vlan_switch", SWITCH, ASIC),
 ]
 
 

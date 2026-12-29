@@ -18,4 +18,37 @@ package switch_pkg;
     logic [11:0] vid;
   } frame_info_t;
 
+  typedef enum logic [1:0] {
+    ACCEPT_ALL,
+    ACCEPT_TAGGED,   // only frames with a VLAN tag
+    ACCEPT_UNTAGGED  // untagged and priority-tagged (VID 0)
+  } accept_t;
+
+  typedef struct packed {
+    logic        enable;
+    accept_t     accept;
+    logic [2:0]  pcp;     // for untagged frames
+    logic [11:0] pvid;
+  } port_cfg_t;
+
+  typedef struct packed {
+    logic [NUM_PORTS-1:0] members;
+    logic [NUM_PORTS-1:0] untagged;
+  } vlan_entry_t;
+
+  // What an egress port needs to know about a queued frame, besides its slot
+  typedef struct packed {
+    logic [10:0] len;
+    logic        add_tag;
+    logic [15:0] tci;      // {PCP, DEI, VID}
+  } frame_desc_t;
+
+  // Reasons why forwarding drops a frame
+  typedef enum logic [1:0] {
+    DROP_RESERVED_DA,
+    DROP_FRAME_TYPE,
+    DROP_VLAN,
+    DROP_NO_DEST
+  } drop_reason_t;
+
 endpackage

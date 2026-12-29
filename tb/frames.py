@@ -1,18 +1,14 @@
 """Helpers shared by the tests."""
 import random
-import zlib
 
 from cocotb.clock import Clock
 from cocotb.triggers import FallingEdge, ReadOnly
+from model import with_fcs
 from scapy.all import Dot1Q, Ether, Raw
 
 DST, SRC = "02:00:00:00:00:01", "02:00:00:00:00:02"
 ETHERTYPE = 0x88B5  # reserved for local experiments
 IDLE = 20  # minimum gap between frames
-
-
-def with_fcs(data):
-    return data + zlib.crc32(data).to_bytes(4, "little")
 
 
 def packet(payload, tag=None, dst=DST, src=SRC):

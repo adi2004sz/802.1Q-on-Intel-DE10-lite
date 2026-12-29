@@ -42,7 +42,7 @@ Waiting for the end of the frame adds latency, but corrupted frames are then nev
 |---|---|---|---|
 | `NUM_PORTS` | 4 | 4 | Virtual ports (fixed, see section 3) |
 | `NUM_TC` | 4 | 2 | Priority queues per port |
-| `NUM_SLOTS` | 32 | 4 | Frames the buffer can hold |
+| `NUM_SLOTS` | 32 | 8 | Frames the buffer can hold. At least 2 per port are needed for full rate: one being received, one being sent |
 | `SLOT_BYTES` | 2048 | 256 | Slot size, which limits the frame length |
 | `VLAN_ENTRIES` | 4096 | 16 | VIDs from 0 to N-1 are usable; higher VIDs have no members |
 | `MAC_SETS` x `MAC_WAYS` | 256 x 4 | 4 x 4 | MAC table size |
@@ -56,7 +56,7 @@ The ASIC values are small because, without SRAM macros, every memory bit becomes
 - Each port carries 1 byte per cycle: **400 Mbit/s per port, 1.6 Gbit/s in total**.
 - Ports keep at least 20 idle cycles between frames, equal to Ethernet's 8-byte preamble and 12-byte gap.
 
-**Lookup budget.** The smallest frame takes 64 + 20 = 84 cycles. Four ports share one forwarding engine, so it must finish a frame every 84 / 4 = **21 cycles**. The planned sequence takes about 10.
+**Lookup budget.** The smallest frame takes 64 + 20 = 84 cycles. Four ports share one forwarding engine, so it must finish a frame every 84 / 4 = **21 cycles**. Without MAC lookup it takes 3 cycles, plus up to 3 to find the next waiting port.
 
 **Buffer bandwidth.** The buffer is 32 bits wide with one write port and one read port. Each switch port owns every fourth cycle, for both writes and reads. That gives each port 4 bytes every 4 cycles, which is exactly its line rate, so no arbiter is needed.
 
@@ -86,7 +86,7 @@ There is no `ready`: a real Ethernet receiver cannot pause the wire. If no slot 
 | `vid` | 12 | VID from the tag |
 | `pcp`, `dei` | 3 + 1 | Priority and drop-eligible bits from the tag |
 
-Handshake: `valid` / `ready`. Frames that fail the FCS or length check never reach this interface, and ingress reuses their slot for the next frame.
+Handshake: `valid` / `ready`. Each port stores its request, because the next frame can overwrite the parser fields before the request is served. Frames that fail the FCS or length check never reach this interface, and ingress reuses their slot for the next frame.
 
 ### Register bus
 
@@ -96,6 +96,10 @@ Handshake: `valid` / `ready`. Frames that fail the FCS or length check never rea
 | `addr` | 16 | Byte address, 32-bit aligned |
 | `wdata`, `rdata` | 32 + 32 | Data |
 | `ack` | 1 | Request completed; `rdata` is valid |
+
+### Switch configuration
+
+Until the register block exists, `vlan_switch` takes its configuration as plain inputs: `port_cfg` for each port, `queue_limit`, and a write port for the VLAN table. A port that is enabled or disabled in the middle of a frame changes state at the next frame. After reset, frames are ignored until the VLAN table is cleared (`init_done`).
 
 ## 5. Ingress
 
@@ -145,6 +149,7 @@ Indexed directly by VID. Each entry holds `members[3:0]` and `untagged[3:0]`. A 
 - Traffic class comes from a configurable PCP map. The default is `TC = PCP >> 1`.
 - The frame memory is written in 32-bit words. A partial last word is completed with filler bytes, which fits in the gap between frames.
 - For each egress port, the reader fetches 4 words ahead. The first byte is available at most 6 cycles after a slot is selected, and the bytes then flow without pauses.
+- A queue entry holds the slot, the stored length, the tag value and whether to insert the tag (33 bits). Egress needs no other table.
 - A queue at its configured limit drops new frames for that port only (`QUEUE_FULL`). This stops one congested port from taking the whole buffer.
 - Scheduling is strict priority, so low classes can starve under constant high-priority load. Weighted scheduling is a possible extension.
 
@@ -205,10 +210,9 @@ The MAX 10 10M50 has 182 M9K blocks (1638 Kbit). These are estimates, to be repl
 | Packet buffer | 16384 x 32 | 64 |
 | VLAN table | 4096 x 8 | 4 |
 | MAC table | 4 ways of 256 x 64 | 8 |
-| Queues | 4 ports of 128 x 5 | 4 |
-| Slot metadata | 32 x 27 | 1 |
+| Queues | 4 ports of 128 x 33 | 4 |
 | JTAG injection and capture | 2 buffers of 2048 x 8 | 4 |
-| **Total** | | **85 (47%)** |
+| **Total** | | **84 (46%)** |
 
 The remaining blocks are available for Signal Tap.
 
@@ -219,7 +223,8 @@ The same core must build in Verilator, Quartus and an open-source ASIC flow.
 - Intel IP and primitives appear only in `rtl/top/`.
 - Memories are instantiated only through wrappers in `rtl/common/`, with synchronous read.
 - No memory relies on initial contents. A state machine clears the tables after reset, because SRAM in an ASIC powers up with random data.
-- Package names are written in full (`switch_pkg::name`), because Yosys does not accept `import`.
+- Yosys reads the RTL through its `read_slang` frontend. The built-in Verilog frontend mishandles arrays of packed structs.
+- Package names are written in full (`switch_pkg::name`), so every name shows where it comes from.
 - Allowed SystemVerilog: `logic`, `always_ff`, `always_comb`, packages, enums, packed structs, parameters. No `interface`, classes or `initial` blocks in RTL.
 
 ## 12. Verification

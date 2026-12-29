@@ -2,7 +2,7 @@
 
 A 4-port IEEE 802.1Q VLAN switch written from scratch in SystemVerilog, structured like the switching ASIC inside a managed Ethernet switch and prototyped on a Terasic DE10-Lite (Intel MAX 10).
 
-> **Status:** milestone 2 of 8, working on 3. Ingress, egress and the shared packet buffer work in simulation.
+> **Status:** milestone 3 of 8. The 4-port switch forwards frames inside their VLAN in simulation. Until MAC learning is added, every frame is flooded to all ports of its VLAN.
 
 ## Why "virtual" ports
 
