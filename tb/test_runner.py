@@ -38,4 +38,10 @@ def test_rtl(test_module):
         build_args=["-Wall"],
         always=True,
     )
-    runner.test(hdl_toplevel=top, test_module=test_module, build_dir=build_dir, test_dir=ROOT / "tb")
+    runner.test(
+        hdl_toplevel=top,
+        test_module=test_module,
+        build_dir=build_dir,
+        test_dir=ROOT / "tb",
+        results_xml=build_dir / "results.xml",
+    )
