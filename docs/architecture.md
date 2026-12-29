@@ -150,6 +150,18 @@ Indexed directly by VID. Each entry holds `members[3:0]` and `untagged[3:0]`. A 
 - If the port is tagged for the frame's VLAN, 4 bytes are inserted after the source MAC: `0x8100`, then {PCP, DEI, VID}.
 - Removing a tag can leave a 64-byte frame at only 60 bytes. Egress pads with zeros back to the 64-byte minimum.
 - FCS is always recalculated.
+- The framer keeps exactly 20 idle cycles between queued frames.
+
+**Framer interface**
+
+| Signal | Width | Description |
+|---|---|---|
+| `start`, `ready` | 1 + 1 | A frame is accepted when both are high |
+| `len` | 11 | Stored length, without tag and FCS |
+| `add_tag`, `tci` | 1 + 16 | Whether to insert a tag, and {PCP, DEI, VID} |
+| `rd_data`, `rd_en` | 8 + 1 | `rd_data` always shows the next stored byte; `rd_en` consumes it |
+
+Once a frame has started, its bytes must arrive without pauses, so the buffer reader has to fetch ahead.
 
 ## 9. Register map
 

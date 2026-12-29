@@ -7,7 +7,6 @@ import pytest
 from cocotb_tools.runner import get_runner
 
 ROOT = Path(__file__).resolve().parent.parent
-RTL = ROOT / "rtl"
 
 if not shutil.which("verilator"):  # fall back to the pip package
     import verilator
@@ -16,13 +15,15 @@ if not shutil.which("verilator"):  # fall back to the pip package
     os.environ["VERILATOR_ROOT"] = str(root)
     os.environ["PATH"] = f"{root / 'bin'}{os.pathsep}{os.environ['PATH']}"
 
+PARSER = ["rtl/common/switch_pkg.sv", "rtl/common/crc32.sv", "rtl/ingress/ingress_parser.sv"]
+FRAMER = ["rtl/common/switch_pkg.sv", "rtl/common/crc32.sv", "rtl/egress/egress_framer.sv"]
+
 # test module -> (top module, sources)
 TESTS = {
-    "test_crc32": ("crc32", ["common/crc32.sv"]),
-    "test_ingress_parser": (
-        "ingress_parser",
-        ["common/switch_pkg.sv", "common/crc32.sv", "ingress/ingress_parser.sv"],
-    ),
+    "test_crc32": ("crc32", ["rtl/common/crc32.sv"]),
+    "test_ingress_parser": ("ingress_parser", PARSER),
+    "test_egress_framer": ("egress_framer", FRAMER),
+    "test_port_loopback": ("port_loopback", PARSER + FRAMER[2:] + ["tb/port_loopback.sv"]),
 }
 
 
@@ -32,7 +33,7 @@ def test_rtl(test_module):
     build_dir = ROOT / "build" / top
     runner = get_runner("verilator")
     runner.build(
-        sources=[RTL / s for s in sources],
+        sources=[ROOT / s for s in sources],
         hdl_toplevel=top,
         build_dir=build_dir,
         build_args=["-Wall"],

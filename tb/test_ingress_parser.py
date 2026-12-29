@@ -3,28 +3,12 @@ import zlib
 from collections import namedtuple
 
 import cocotb
-from cocotb.clock import Clock
 from cocotb.triggers import FallingEdge, ReadOnly
+from frames import DST, IDLE, SRC, frame, reset, send, with_fcs
 from scapy.all import Dot1Q, Ether, Raw
-
-DST, SRC = "02:00:00:00:00:01", "02:00:00:00:00:02"
-IDLE = 20  # minimum gap between frames
 
 Info = namedtuple("Info", "len dst src has_tag pcp dei vid")
 FIELDS = [("len", 11), ("dst", 48), ("src", 48), ("has_tag", 1), ("pcp", 3), ("dei", 1), ("vid", 12)]
-
-
-def frame(size=64, tag=None, dst=DST, src=SRC):
-    """Frame of `size` bytes, FCS included. tag = (pcp, dei, vid)."""
-    header = Ether(dst=dst, src=src, type=0x88B5)
-    if tag:
-        header = Ether(dst=dst, src=src) / Dot1Q(prio=tag[0], id=tag[1], vlan=tag[2], type=0x88B5)
-    data = bytes(header / Raw(random.randbytes(size - 4 - len(header))))
-    return with_fcs(data)
-
-
-def with_fcs(data):
-    return data + zlib.crc32(data).to_bytes(4, "little")
 
 
 def expect(raw):
@@ -79,25 +63,10 @@ async def monitor(dut, results):
 
 async def start(dut):
     dut.rx_valid.value = dut.rx_last.value = dut.rx_data.value = 0
-    dut.rst_n.value = 0
-    Clock(dut.clk, 20, unit="ns").start()
-    for _ in range(3):
-        await FallingEdge(dut.clk)
-    dut.rst_n.value = 1
+    await reset(dut)
     results = []
     cocotb.start_soon(monitor(dut, results))
     return results
-
-
-async def send(dut, raw, idle=IDLE):
-    for i, byte in enumerate(raw):
-        await FallingEdge(dut.clk)
-        dut.rx_valid.value = 1
-        dut.rx_data.value = byte
-        dut.rx_last.value = i == len(raw) - 1
-    for _ in range(idle):
-        await FallingEdge(dut.clk)
-        dut.rx_valid.value = dut.rx_last.value = 0
 
 
 async def check(dut, frames, idle=IDLE):

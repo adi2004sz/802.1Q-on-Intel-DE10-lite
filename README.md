@@ -2,7 +2,7 @@
 
 A 4-port IEEE 802.1Q VLAN switch written from scratch in SystemVerilog, structured like the switching ASIC inside a managed Ethernet switch and prototyped on a Terasic DE10-Lite (Intel MAX 10).
 
-> **Status:** milestone 1 of 8. The ingress parser and CRC32 work in simulation.
+> **Status:** milestone 2 of 8. Ingress and egress work in simulation, connected through a one-frame memory.
 
 ## Why "virtual" ports
 
