@@ -66,3 +66,24 @@ async def tx_monitor(dut, sent, gaps):
         else:
             assert not raw, "tx_valid dropped inside a frame"
             idle += 1
+
+
+def lane(handle, port, ports=4):
+    """Value of one port of a packed [PORTS][width] output."""
+    width = len(handle) // ports
+    return handle.value.to_unsigned() >> (port * width) & ((1 << width) - 1)
+
+
+class Lanes:
+    """Drives single ports of a packed [PORTS][width] input."""
+
+    def __init__(self, handle, ports=4):
+        self.handle, self.width = handle, len(handle) // ports
+        self.value = 0
+        handle.value = 0
+
+    def __setitem__(self, port, value):
+        shift = port * self.width
+        mask = (1 << self.width) - 1
+        self.value = self.value & ~(mask << shift) | int(value) << shift
+        self.handle.value = self.value
