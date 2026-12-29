@@ -2,7 +2,7 @@
 
 A 4-port IEEE 802.1Q VLAN switch written from scratch in SystemVerilog, structured like the switching ASIC inside a managed Ethernet switch and prototyped on a Terasic DE10-Lite (Intel MAX 10).
 
-> **Status:** design phase. The architecture is defined; no RTL yet.
+> **Status:** milestone 1 of 8. The ingress parser and CRC32 work in simulation.
 
 ## Why "virtual" ports
 
@@ -64,6 +64,16 @@ asic/         LibreLane configuration and reports
 docs/         design documents
 ```
 
+## Running the tests
+
+Needs Python 3, `make`, `perl` and a C++ compiler, on Linux or WSL. Verilator is installed by pip.
+
+```
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r tb/requirements.txt
+make test
+```
+
 ## Tools
 
 | Tool | Needed for | Needed from |
@@ -84,11 +94,3 @@ docs/         design documents
 | 6 | Generators and checkers on the DE10-Lite | The board runs at full rate with zero checker errors |
 | 7 | JTAG control from the PC | A Python script configures VLANs, sends a frame and reads it back |
 | 8 | ASIC flow | LibreLane produces a layout, with area and timing reports |
-
-## Author
-
-Adrian-Gabriel Sztanarec ([@adi2004sz](https://github.com/adi2004sz))
-
-## License
-
-MIT

@@ -1,0 +1,4 @@
+cocotb==2.1.0
+pytest
+scapy==2.8.0
+verilator==5.54.0

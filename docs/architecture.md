@@ -82,7 +82,7 @@ There is no `ready`: a real Ethernet receiver cannot pause the wire. If no slot 
 | `len` | 11 | Stored length, without tag and FCS |
 | `src_port` | 2 | Ingress port |
 | `dst_mac`, `src_mac` | 48 + 48 | Addresses |
-| `tagged` | 1 | The frame arrived with an 802.1Q tag |
+| `has_tag` | 1 | The frame arrived with an 802.1Q tag |
 | `vid` | 12 | VID from the tag |
 | `pcp`, `dei` | 3 + 1 | Priority and drop-eligible bits from the tag |
 
@@ -102,6 +102,7 @@ Handshake: `valid` / `ready`. Frames that fail the FCS or length check never rea
 - **Stored format:** frames are always stored *without* tag and *without* FCS. VID, PCP and DEI travel as metadata, so the rest of the switch handles a single format.
 - A 4-byte delay line lets the parser remove the tag and the FCS while bytes are streaming.
 - **Valid length**, including FCS: 64 to 1518 bytes untagged, 64 to 1522 bytes tagged.
+- A frame with both a bad length and a bad FCS counts only as `DROP_LENGTH`.
 - Only the outer `0x8100` tag is parsed. Any other EtherType is treated as untagged payload.
 
 ## 6. Forwarding
@@ -203,6 +204,7 @@ The same core must build in Verilator, Quartus and an open-source ASIC flow.
 - Intel IP and primitives appear only in `rtl/top/`.
 - Memories are instantiated only through wrappers in `rtl/common/`, with synchronous read.
 - No memory relies on initial contents. A state machine clears the tables after reset, because SRAM in an ASIC powers up with random data.
+- Package names are written in full (`switch_pkg::name`), because Yosys does not accept `import`.
 - Allowed SystemVerilog: `logic`, `always_ff`, `always_comb`, packages, enums, packed structs, parameters. No `interface`, classes or `initial` blocks in RTL.
 
 ## 12. Verification
