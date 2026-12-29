@@ -1,5 +1,7 @@
 package switch_pkg;
 
+  localparam int NUM_PORTS = 4;  // fixed: one memory cycle per port, 4 bytes per word
+
   localparam logic [15:0] TPID_CTAG = 16'h8100;
 
   localparam int FCS_BYTES = 4;

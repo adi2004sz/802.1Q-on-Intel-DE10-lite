@@ -40,7 +40,7 @@ Waiting for the end of the frame adds latency, but corrupted frames are then nev
 
 | Parameter | FPGA | ASIC (starting point) | Meaning |
 |---|---|---|---|
-| `NUM_PORTS` | 4 | 4 | Virtual ports |
+| `NUM_PORTS` | 4 | 4 | Virtual ports (fixed, see section 3) |
 | `NUM_TC` | 4 | 2 | Priority queues per port |
 | `NUM_SLOTS` | 32 | 4 | Frames the buffer can hold |
 | `SLOT_BYTES` | 2048 | 256 | Slot size, which limits the frame length |
@@ -86,7 +86,7 @@ There is no `ready`: a real Ethernet receiver cannot pause the wire. If no slot 
 | `vid` | 12 | VID from the tag |
 | `pcp`, `dei` | 3 + 1 | Priority and drop-eligible bits from the tag |
 
-Handshake: `valid` / `ready`. Frames that fail the FCS or length check never reach this interface; ingress frees their slot itself.
+Handshake: `valid` / `ready`. Frames that fail the FCS or length check never reach this interface, and ingress reuses their slot for the next frame.
 
 ### Register bus
 
@@ -140,8 +140,11 @@ Indexed directly by VID. Each entry holds `members[3:0]` and `untagged[3:0]`. A 
 
 ## 7. Buffer and queues
 
-- A free list hands out slots. Each slot has a `pending[3:0]` mask with one bit per destination. Egress clears its own bit, and the slot is free when the mask reaches zero. Unlike a reference counter, this needs no arbitration when two ports finish in the same cycle.
+- Every ingress port keeps one free slot reserved, so a new frame never waits for a slot. A replacement is ready within 4 cycles, if any slot is free. If the port has no slot when a frame starts, the whole frame is dropped (`NO_BUFFER`).
+- Each slot has a `pending[3:0]` mask with one bit per destination. Egress clears its own bit, and the slot is free when the mask reaches zero. Unlike a reference counter, this needs no arbitration when two ports finish in the same cycle.
 - Traffic class comes from a configurable PCP map. The default is `TC = PCP >> 1`.
+- The frame memory is written in 32-bit words. A partial last word is completed with filler bytes, which fits in the gap between frames.
+- For each egress port, the reader fetches 4 words ahead. The first byte is available at most 6 cycles after a slot is selected, and the bytes then flow without pauses.
 - A queue at its configured limit drops new frames for that port only (`QUEUE_FULL`). This stops one congested port from taking the whole buffer.
 - Scheduling is strict priority, so low classes can starve under constant high-priority load. Weighted scheduling is a possible extension.
 
@@ -235,7 +238,7 @@ Properties that must always hold:
 1. A frame never leaves through a port outside its VLAN.
 2. A frame never returns to the port it came from.
 3. Every frame sent out has a valid FCS and at least 64 bytes.
-4. When traffic stops, all buffer slots become free again.
+4. When traffic stops, every slot is either free or reserved by an ingress port.
 
 ## 13. Open questions
 
